@@ -19,10 +19,11 @@ Chạy `ipconfig` trên Windows → xem **Wireless LAN adapter Wi-Fi → IPv4 Ad
 
 ### Bước 2 — Mở MQTT Broker (Mosquitto)
 File cấu hình sẵn: [mosquitto_local.conf](mosquitto_local.conf)
+Mở PowerShell tại thư mục gốc dự án và chạy:
 ```powershell
 & "C:\Program Files\mosquitto\mosquitto.exe" -c "nodered\mosquitto_local.conf" -v
 ```
-*(Nếu Windows báo cổng `1883` đang bị chiếm bởi service Mosquitto chạy ngầm, mở `services.msc` để dừng service đó hoặc thêm `listener 1883 0.0.0.0` + `allow_anonymous true` vào `C:\Program Files\mosquitto\mosquitto.conf` rồi restart service.)*
+*(Lưu ý: dùng đường dẫn tương đối `nodered\mosquitto_local.conf` vì `mosquitto.exe` lỗi khi mở đường dẫn tuyệt đối có dấu tiếng Việt như `Đồ Án 2`. Nếu Windows báo cổng `1883` đang bị chiếm bởi service Mosquitto chạy ngầm, mở `services.msc` để dừng service đó hoặc thêm `listener 1883 0.0.0.0` + `allow_anonymous true` vào `C:\Program Files\mosquitto\mosquitto.conf` rồi restart service.)*
 
 Cho phép cổng **1883 TCP** qua Windows Firewall nếu ESP32 không kết nối được (PowerShell Run as Administrator):
 ```powershell
@@ -30,14 +31,16 @@ New-NetFirewallRule -DisplayName "Mosquitto MQTT 1883" -Direction Inbound -Proto
 ```
 
 ### Bước 3 — Mở Node-RED & import `flows.json`
-Mở một cửa sổ terminal khác:
+Mở một cửa sổ PowerShell khác và chạy:
 ```powershell
-node-red
+node-red.cmd
 ```
+*(Dùng `node-red.cmd` trên Windows để tránh lỗi ExecutionPolicy của PowerShell.)*
 1. Mở **`http://localhost:1880`**
 2. Nếu trước đó đã có tab `Trạm Sạc NLMT` cũ: xóa tab cũ (hoặc import rồi xóa bản trùng).
 3. Menu (☰) → **Import** → chọn file `nodered\flows.json` → **Deploy**.
-4. Kiểm tra 2 node `MQTT Telemetry` và `MQTT LWT Status` có chấm xanh **`connected`**.
+4. Kiểm tra 3 node `MQTT Telemetry`, `MQTT LWT Status`, `MQTT Control Out` có chấm xanh **`connected`**.
+5. *(Nếu báo `404 Cannot GET /charger` / `Flows stopped due to missing node types`: vào Menu (☰) → **Configuration nodes** → xóa các node `ui_base`, `ui_tab`, `ui_group` thừa không còn dùng rồi bấm **Deploy**.)*
 
 ### Bước 4 — Cắm/bật ESP32 & xem Serial Monitor (`115200 baud`)
 Kiểm tra thấy đủ 2 dòng:

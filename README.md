@@ -69,7 +69,7 @@ Phân kênh INA3221 (`0x40`):
 
 ## 4. Hướng dẫn cài đặt & biên dịch
 
-1. Sao chép `include/Secrets.example.h` thành `include/Secrets.h` (đã nằm trong `.gitignore`), điền `WIFI_SSID`, `WIFI_PASSWORD` và **`MQTT_HOST`** (IP LAN Wi-Fi của máy chạy Node-RED/Mosquitto).
+1. Sao chép `include/Secrets.example.h` thành `include/Secrets.h` (hoặc chỉnh trực tiếp file `include/Secrets.h` có sẵn trong repo), điền `WIFI_SSID`, `WIFI_PASSWORD` và **`MQTT_HOST`** (IP LAN Wi-Fi của máy chạy Node-RED/Mosquitto).
 2. Biên dịch bằng PlatformIO:
    ```bash
    pio run
@@ -92,4 +92,42 @@ Phân kênh INA3221 (`0x40`):
 - `charger/station/lwt` (retained) — `online` / `offline` (Last Will).
 - `charger/station/control` (Node-RED → ESP32) — `{"slot":1,"cmd":"toggle|on|off|wake|reset|stop_all|reset_all|reset_solar"}`.
 
-Xem hướng dẫn mở Mosquitto + Node-RED + giao diện `http://localhost:1880/charger` tại [nodered/README.md](nodered/README.md).
+Xem hướng dẫn chi tiết Node-RED tại [nodered/README.md](nodered/README.md).
+
+---
+
+## 5. Hướng dẫn khởi động nhanh giao diện Web (Mosquitto + Node-RED)
+
+Để mở giao diện giám sát **`http://localhost:1880/charger`**, mở lần lượt 3 thành phần sau:
+
+### Bước 1 — Mở MQTT Broker (Mosquitto — cổng `1883`)
+Mở PowerShell **tại thư mục gốc dự án** và chạy:
+```powershell
+& "C:\Program Files\mosquitto\mosquitto.exe" -c "nodered\mosquitto_local.conf" -v
+```
+- **Lưu ý đường dẫn:** Luôn chạy bằng đường dẫn tương đối `nodered\mosquitto_local.conf` (tránh lỗi `mosquitto.exe` không mở được đường dẫn tuyệt đối có dấu tiếng Việt như `Đồ Án 2`).
+- Nếu báo cổng `1883` đang bị chiếm, nghĩa là Windows Service Mosquitto đang chạy sẵn — dừng service trong `services.msc` trước khi chạy lệnh trên, hoặc đảm bảo file `C:\Program Files\mosquitto\mosquitto.conf` có 2 dòng `listener 1883 0.0.0.0` và `allow_anonymous true` rồi restart service.
+
+### Bước 2 — Mở Node-RED (cổng `1880`)
+Mở **cửa sổ PowerShell thứ 2** và chạy:
+```powershell
+node-red.cmd
+```
+- **Lần đầu chạy:** Mở `http://localhost:1880` → Menu (☰) → **Import** → chọn `nodered/flows.json` → bấm **Deploy**. Kiểm tra 3 node `MQTT Telemetry`, `MQTT LWT Status`, `MQTT Control Out` hiện chấm xanh **`connected`**.
+- Các lần sau chỉ cần chạy `node-red.cmd`, không cần import lại.
+
+### Bước 3 — Mở trình duyệt Web Dashboard
+Mở địa chỉ:
+- **`http://localhost:1880/charger`**
+
+Khi chưa cắm ESP32, góc trên giao diện hiển thị `CHỜ DỮ LIỆU MQTT TỪ ESP32...`. Ngay khi cắm ESP32 cùng mạng Wi-Fi, giao diện tự chuyển sang **`MQTT LIVE`** màu xanh.
+
+### Xử lý lỗi thường gặp (Troubleshooting)
+- **ESP32 Serial Monitor (`115200 baud`) báo `rc=-2`:**
+  1. Mở cổng TCP `1883` trên Windows Firewall (chạy PowerShell bằng **Run as Administrator**):
+     ```powershell
+     New-NetFirewallRule -DisplayName "Mosquitto MQTT 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow
+     ```
+  2. Chạy `ipconfig` → kiểm tra **`Wireless LAN adapter Wi-Fi → IPv4 Address`** (không dùng IP của VMware VMnet) và cập nhật đúng vào `MQTT_HOST` trong `include/Secrets.h` rồi nạp lại ESP32.
+- **Mở `/charger` báo `404 Cannot GET /charger` hoặc Node-RED báo `Flows stopped due to missing node types`:**
+  - Mở `http://localhost:1880` → Menu (☰) → **Configuration nodes** → xóa các node thừa báo `unknown` (`ui_base`, `ui_tab`, `ui_group` không còn dùng từ bản cũ) → bấm **Deploy**.
